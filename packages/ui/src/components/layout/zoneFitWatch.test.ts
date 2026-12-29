@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { useGuestsStore } from '@/lib/guests/store';
 import { useUIStore } from '@/stores/useUIStore';
 import { getZoneView } from '@/lib/workspace/zones';
 import { isZoneDisplaced, watchZoneFit, type SidebarFoldReason } from './zoneFitWatch';
@@ -169,6 +170,40 @@ describe('watchZoneFit after a reload', () => {
 });
 
 describe('watchZoneFit displacing the other side', () => {
+  test('a narrow sidebar replacement keeps the new panel visible and restores the old tab to its zone', () => {
+    const guests = useGuestsStore.getState();
+    const ui = store();
+    const first = 'plugin:layout-one';
+    const second = 'plugin:layout-two';
+    useGuestsStore.setState({
+      guests: ['layout-one', 'layout-two'].map((id) => ({
+        id, name: id, icon: 'window', entry: 'index.html', source: 'path', capabilities: { requested: [], granted: [] },
+      })),
+    });
+    try {
+      useUIStore.setState({ sidebarExtension: null, sidebarExtensionSlotEnabled: true, contextZoneSizes: { ...ui.contextZoneSizes, left: 400 } });
+      store().moveContextSurfaceToZone(first, 'left');
+      store().openContextSurface(directory, first);
+      expect(store().moveExtensionPanel({ directory, tabId: first, to: 'sidebar' })).toBe(true);
+      store().closeContextZone(directory, 'right');
+      rowWidth = 600;
+      watch();
+      store().openContextSurface(directory, second);
+      expect(store().isSidebarOpen).toBe(false);
+      expect(store().moveExtensionPanel({ directory, tabId: second, to: 'sidebar' })).toBe(true);
+      const state = store();
+      const panel = state.contextPanelByDirectory[directory];
+      expect(state.isSidebarOpen).toBe(true);
+      expect(state.sidebarExtension?.tab.id).toBe(second);
+      expect(getZoneView(panel, 'left')).toMatchObject({ isOpen: false, activeTabId: first });
+      expect(panel.tabs.some((tab) => tab.id === first)).toBe(true);
+    } finally {
+      stops.pop()?.();
+      useUIStore.setState(ui, true);
+      useGuestsStore.setState(guests, true);
+    }
+  });
+
   test('a side closed to make room counts as displaced until it comes back', () => {
     rowWidth = 600;
     store().moveContextSurfaceToZone('terminal', 'left');

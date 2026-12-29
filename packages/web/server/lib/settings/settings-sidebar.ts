@@ -77,5 +77,7 @@ export const sanitizeSidebarSettings = (candidate: SettingsDocument, result: San
   for (const key of ['sidebarPageOrder', 'sidebarHiddenPages'] as const) {
     if (Array.isArray(candidate[key])) result[key] = sidebarPageIds.parse(candidate[key]);
   }
-  if (isBoolean(candidate.sidebarEdgePeekEnabled)) result.sidebarEdgePeekEnabled = candidate.sidebarEdgePeekEnabled;
+  for (const key of ['sidebarEdgePeekEnabled', 'sidebarExtensionSlotEnabled'] as const) {
+    if (isBoolean(candidate[key])) result[key] = candidate[key];
+  }
 };

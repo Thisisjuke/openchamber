@@ -2,6 +2,7 @@ import { isPluginContextPanelMode, type ContextPanelMode } from '@/lib/surfaces/
 import { shownMobileWorkspaceTabs, storedMobileWorkspaceTabOrder } from '@/lib/mobileWorkspaceTabs';
 import { carrySurfaceToZone, CONTEXT_ZONES, getZoneView, railDockOf, resolveZoneActiveTab, resolveZoneActiveTabId, withRailDock, withZoneView, zoneOfMode } from '@/lib/workspace/zones';
 import { carryShownSurfaces } from '@/lib/contextWindow/layoutState';
+import { guestPanelLabel } from '@/lib/guests/machine-store';
 import { sidebarPanelGuest } from '@/lib/guests/surfaces';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
@@ -98,6 +99,7 @@ export const createWorkspaceActions: UIStoreSlice<
   | 'setContextZoneSize'
   | 'setContextZoneExpandedChatSize'
   | 'moveContextSurfaceToZone'
+  | 'setSidebarExtensionSlotEnabled'
   | 'moveExtensionPanel'
   | 'setContextRailDock'
   | 'setPanelsRememberedPerFolder'
@@ -290,6 +292,17 @@ export const createWorkspaceActions: UIStoreSlice<
     set((state) => moveContextSurfacePatch(state, mode, zone));
   },
 
+  setSidebarExtensionSlotEnabled: (enabled) => {
+    set((state) => {
+      if (state.sidebarExtensionSlotEnabled === enabled) return state;
+      return {
+        sidebarExtensionSlotEnabled: enabled,
+        sidebarExtension: null,
+        contextPanelByDirectory: projectSidebarExtension(state, { reveal: true }),
+      };
+    });
+  },
+
   moveExtensionPanel: ({ directory, tabId, to }) => {
     const { detached, detaching } = useContextWindowStore.getState();
     if (detached || detaching || isContextWindow() || isVSCodeRuntime() || get().isMobile || isMobileSurfaceRuntime()) return false;
@@ -297,6 +310,7 @@ export const createWorkspaceActions: UIStoreSlice<
     if (!key) return false;
     const state = get();
     const previous = state.sidebarExtension;
+    if (to === 'sidebar' && !state.sidebarExtensionSlotEnabled) return false;
     if (to !== 'sidebar') {
       if (previous?.directory !== key || previous.tab.id !== tabId) return false;
       const moved = { ...state, ...moveContextSurfacePatch(state, previous.tab.mode, to) };
@@ -339,7 +353,7 @@ export const createWorkspaceActions: UIStoreSlice<
       contextPanelByDirectory: byDirectory,
       contextZoneReturnStack: pruneContextZoneReturnStacks(stack, byDirectory),
       expandedContextZone: sourceClosed && state.expandedContextZone === from ? null : state.expandedContextZone,
-      sidebarExtension: { directory: key, tab: { ...tab, mode: tab.mode }, sourceFallbackTabId, label: guest.name },
+      sidebarExtension: { directory: key, tab: { ...tab, mode: tab.mode }, sourceFallbackTabId, label: guestPanelLabel(tab.mode) ?? guest.name },
       isSidebarOpen: true,
     });
     return true;

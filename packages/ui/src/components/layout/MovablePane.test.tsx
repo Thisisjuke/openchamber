@@ -12,7 +12,7 @@ Object.assign(globalThis, {
 });
 
 const { MovablePane } = await import('./MovablePane');
-const { setZoneBody, useZoneHostsStore } = await import('./zoneHosts');
+const { setSidebarExtensionBody, setZoneBody, useZoneHostsStore } = await import('./zoneHosts');
 
 type Zone = 'left' | 'right' | 'bottom';
 
@@ -34,7 +34,7 @@ const bodies = {
   bottom: document.createElement('div'),
 };
 
-const render = async (zone: Zone | null) => {
+const render = async (zone: Zone | 'sidebar' | null) => {
   await act(async () => {
     root.render(zone ? <MovablePane zone={zone}><Surface /></MovablePane> : null);
   });
@@ -55,6 +55,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   useZoneHostsStore.setState({ body: { left: null, right: null, bottom: null } });
+  setSidebarExtensionBody(null);
   document.body.innerHTML = '';
 });
 
@@ -82,6 +83,24 @@ describe('MovablePane', () => {
 
     await act(async () => setZoneBody('left', bodies.left));
     expect(bodies.left.querySelector('input')).not.toBeNull();
+  });
+
+  test('moving to the sidebar and back keeps a single component and its edit', async () => {
+    const sidebar = document.createElement('div');
+    document.body.append(sidebar);
+    setSidebarExtensionBody(sidebar);
+    await render('right');
+    const input = bodies.right.querySelector('input')!;
+    input.value = 'unsaved';
+
+    await render('sidebar');
+    expect(sidebar.querySelector('input')).toBe(input);
+    expect(bodies.right.querySelector('input')).toBeNull();
+    await render('bottom');
+    expect(bodies.bottom.querySelector('input')).toBe(input);
+    expect(document.querySelectorAll('input')).toHaveLength(1);
+    expect(input.value).toBe('unsaved');
+    expect(mounts).toBe(1);
   });
 
   test('unmounting takes the pane out of its zone', async () => {

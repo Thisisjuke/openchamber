@@ -115,6 +115,12 @@ Each returns an unsubscribe function. State subscriptions replay the last known 
 
 `applyHostReady` exposes the computed colors as `--primary-text`, `--success-text`, `--warning-text`, `--error-text`, and `--info-text`, with matching `--oc-*-text` aliases. These are required theme fields. Apply each `onReady` snapshot to update them when the theme changes.
 
+`HostReadyContext.presentation` is an optional `GuestPresentationMode`.
+It is `compact` for panels in the session sidebar and `full` for native
+panels and pages. Moving a panel republishes the context to the same frame.
+Use `full` when the field is absent. `applyHostReady` writes the resolved
+value to `data-oc-presentation`.
+
 `GuestItem` is `AttachIssueRequest | GuestMessageItem | GuestSessionItem | GuestSelectionItem | GuestFileItem | GuestDiffItem | GuestLinkItem | GuestToolItem`:
 
 ```ts

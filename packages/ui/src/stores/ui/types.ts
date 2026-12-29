@@ -136,6 +136,7 @@ export interface UIStore {
   sidebarWidth: number;
   contextPanelByDirectory: Record<string, ContextPanelDirectoryState>;
   sidebarExtension: SidebarExtensionPlacement | null;
+  sidebarExtensionSlotEnabled: boolean;
   contextZoneReturnStack: ContextZoneReturnStacks;
   contextRailOrder: string[];
   contextRailHiddenSurfaces: string[];
@@ -444,6 +445,7 @@ export interface UIStore {
   setContextZoneSize: (zone: ContextZone, size: number) => void;
   setContextZoneExpandedChatSize: (zone: ContextZone, size: number) => void;
   moveContextSurfaceToZone: (mode: ContextPanelMode, zone: ContextZone) => void;
+  setSidebarExtensionSlotEnabled: (enabled: boolean) => void;
   moveExtensionPanel: (request: { directory: string; tabId: string; to: ContextZone | 'sidebar' }) => boolean;
   setPanelsRememberedPerFolder: (directory: string, remembered: boolean) => void;
   showSharedContextPanels: (directory: string, available: readonly ContextPanelMode[], arrived?: readonly ContextPanelMode[]) => void;

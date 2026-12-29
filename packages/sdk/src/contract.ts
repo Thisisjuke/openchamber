@@ -78,6 +78,7 @@ export const START_SESSION_SENT = ['sent', 'no-model', 'skipped', 'failed'] as c
 export type StartSessionSent = (typeof START_SESSION_SENT)[number];
 
 export type GuestHostSurface = 'panel' | 'dialog' | 'page' | 'background' | 'status' | 'file' | 'popover' | 'block';
+export type GuestPresentationMode = 'compact' | 'full';
 
 export type GuestBlockCall = {
   name: string;
@@ -214,6 +215,7 @@ export type HostReadyContext = {
   directory: string | null;
   session: SessionSnapshot | null;
   surface: GuestHostSurface;
+  presentation?: GuestPresentationMode;
   connection: GuestConnection;
   settings: GuestSettings;
   item: GuestItem | null;

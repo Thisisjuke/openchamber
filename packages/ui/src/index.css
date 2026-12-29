@@ -707,6 +707,10 @@ div[data-chat-input-footer="true"] {
   display: block;
 }
 
+[data-sidebar-split] .oc-sidebar-scroller[data-scroll-fade-bands] ~ .scroll-fade-band--end {
+  display: none;
+}
+
 [data-scroll-shadow="true"][data-orientation="vertical"] {
   mask-mode: alpha;
   -webkit-mask-repeat: no-repeat;

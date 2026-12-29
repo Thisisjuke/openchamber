@@ -66,9 +66,9 @@ import { CLOSED_ZONE_VIEW, CONTEXT_ZONE_DEFAULT_WIDTH, getZoneView, isZoneShown,
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
 import { FOCUS_REGION } from '@/lib/pointerFocus';
 import { useClosingZoneTab } from './useClosingZoneTab';
-import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
+import { ContextPanelTitle, ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { useStableCallback } from '@/hooks/useStableCallback';
-import { startPointerZoneDrag, startZoneDragGesture } from './zoneDrag';
+import { sidebarDragTab, startPointerZoneDrag, startZoneDragGesture } from './zoneDrag';
 import { setZoneBody, setZoneHeaderSlot } from './zoneHosts';
 import { useZoneCardRest } from './useZoneCardRest';
 import { messageBoxKeepsFocus } from './zoneInteractiveContext';
@@ -803,7 +803,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const handleTabDragOut = React.useCallback((tabId: string, isOutside: (point: { x: number; y: number }) => boolean) => {
     const tab = tabs.find((entry) => entry.id === tabId);
     if (!tab) return null;
-    const gesture = startZoneDragGesture({ mode: tab.mode, label: getModeLabel(tab.mode, tabT), from: zone }, isOutside);
+    const gesture = startZoneDragGesture({ mode: tab.mode, label: getModeLabel(tab.mode, tabT), from: zone, extension: sidebarDragTab(tab, directoryKey) }, isOutside);
     return { finish: () => gesture.finish(directoryKey), cancel: gesture.cancel };
   }, [directoryKey, tabT, tabs, zone]);
 
@@ -816,7 +816,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     headerDragCancelRef.current = startPointerZoneDrag(
       headerEl,
       event,
-      { mode: activeTab.mode, label: getModeLabel(activeTab.mode, tabT), from: zone },
+      { mode: activeTab.mode, label: getModeLabel(activeTab.mode, tabT), from: zone, extension: sidebarDragTab(activeTab, directoryKey) },
       directoryKey,
       HEADER_DRAG_DISTANCE_PX,
     );
@@ -856,12 +856,12 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         </ContextPagesHeader>
       ) : (
         <>
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 group-has-[[data-context-panel-toolbar]]/panel-header:hidden">
-          {activeTab ? getTabIcon(activeTab, faviconByOrigin) : null}
-          <span className="truncate typography-ui-label text-foreground">
-            {activeTab ? getModeLabel(activeTab.mode, tabT) : null}
-          </span>
-        </div>
+        <ContextPanelTitle
+          tab={activeTab}
+          directory={directoryKey}
+          icon={activeTab ? getTabIcon(activeTab, faviconByOrigin) : null}
+          label={activeTab ? getModeLabel(activeTab.mode, tabT) : null}
+        />
         <div ref={registerHeaderSlot} className="flex min-w-0 flex-1 items-stretch ps-1.5 empty:hidden" />
         </>
       )}

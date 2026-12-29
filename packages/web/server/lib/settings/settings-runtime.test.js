@@ -1212,6 +1212,25 @@ describe('settings runtime', () => {
     }
   });
 
+  it('keeps the sidebar extension slot preference per surface and ignores the retired Projects switch', async () => {
+    const { runtime, cleanup } = await createRuntime();
+    try {
+      const web = { sidebarExtensionSlotEnabled: true };
+      const desktop = { sidebarExtensionSlotEnabled: false };
+      await runtime.persistSettings({ ...web, sidebarShowProjectsSection: false }, { surface: 'web' });
+      await runtime.persistSettings(desktop, { surface: 'desktop' });
+
+      await expect(runtime.readSettingsFromDisk({ surface: 'web' })).resolves.toMatchObject(web);
+      await expect(runtime.readSettingsFromDisk({ surface: 'desktop' })).resolves.toMatchObject(desktop);
+      const webSettings = await runtime.readSettingsFromDisk({ surface: 'web' });
+      expect(webSettings).not.toHaveProperty('sidebarShowProjectsSection');
+      const mobile = await runtime.readSettingsFromDisk({ surface: 'mobile' });
+      expect(mobile).not.toHaveProperty('sidebarExtensionSlotEnabled');
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('round-trips shared profile preferences through preferences.json', async () => {
     const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
     const preferences = {

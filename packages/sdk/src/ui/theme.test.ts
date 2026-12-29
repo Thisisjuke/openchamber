@@ -19,7 +19,7 @@ const captureRoot = () => {
   const seen = new Map<string, string>();
   const root = {
     style: { colorScheme: '', setProperty: (name: string, value: string) => { seen.set(name, value); } },
-    dataset: { ocSurface: '', ocTheme: '' },
+    dataset: { ocSurface: '', ocTheme: '', ocPresentation: '' },
   };
   return { root, seen };
 };
@@ -79,5 +79,13 @@ describe('host theme application', () => {
     applyHostReady({ theme, surface: 'dialog' }, root);
     expect(root.dataset.ocSurface).toBe('dialog');
     expect(root.dataset.ocTheme).toBe('light');
+  });
+
+  test('applies compact mode and falls back to full for an older host', () => {
+    const { root } = captureRoot();
+    applyHostReady({ theme, surface: 'panel', presentation: 'compact' }, root);
+    expect(root.dataset.ocPresentation).toBe('compact');
+    applyHostReady({ theme, surface: 'panel' }, root);
+    expect(root.dataset.ocPresentation).toBe('full');
   });
 });

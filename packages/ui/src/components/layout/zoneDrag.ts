@@ -1,27 +1,40 @@
 import { create } from 'zustand';
 import type { IconName } from '@/components/icon/icons';
 import type { ContextPanelMode } from '@/lib/surfaces/modes';
-import { computeCenterDropTargets, computeZoneDropFrames, computeZoneDropTargets, hitTestZoneDropTargets, type ZoneDropTargets, type ZonePoint, type ZoneRect } from '@/lib/workspace/zoneDropTargets';
+import { computeCenterDropTargets, computeZoneDropFrames, computeZoneDropTargets, containsZonePoint, hitTestZoneDropTargets, type ZoneDropTargets, type ZonePoint, type ZoneRect } from '@/lib/workspace/zoneDropTargets';
 import { shownContextModes, type ContextZone } from '@/lib/workspace/zones';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { isRightToLeft } from '@/lib/i18n';
+import { sidebarDropRegion, sidebarDropTarget, type SidebarDragTab } from './sidebarZoneDrop';
 
-type ActiveZoneDrag = {
+export { sidebarDragTab } from './sidebarZoneDrop';
+
+type ZoneDropDestination = ContextZone | 'sidebar';
+type ZoneDragSource = {
   mode: ContextPanelMode;
   label: string;
   icon?: IconName;
   iconSrc?: string;
-  from: ContextZone;
+} & (
+  | { from: ContextZone; extension?: SidebarDragTab }
+  | { from: 'sidebar'; extension: SidebarDragTab }
+);
+
+type ActiveZoneDrag = ZoneDragSource & {
   targets: ZoneDropTargets;
   frames: ZoneDropTargets;
+  sidebarTarget: ZoneRect | null;
+  sidebarRegion: HTMLElement | null;
 };
 
 type ZoneDragState = {
   drag: ActiveZoneDrag | null;
-  hovered: ContextZone | null;
+  hovered: ZoneDropDestination | null;
+  railShield: boolean;
 };
 
-export const useZoneDragStore = create<ZoneDragState>(() => ({ drag: null, hovered: null }));
+export const useZoneDragStore = create<ZoneDragState>(() => ({ drag: null, hovered: null, railShield: false }));
+let cancelSidebarGesture: (() => void) | null = null;
 
 const rectOf = (element: Element | null): ZoneRect | null => {
   if (!element) return null;
@@ -33,7 +46,7 @@ const openZoneCard = (zone: ContextZone): ZoneRect | null => (
   rectOf(document.querySelector(`[data-context-zone="${zone}"][data-context-panel-open="true"] [data-zone-card]`))
 );
 
-const beginZoneDrag = (drag: Omit<ActiveZoneDrag, 'targets' | 'frames'>): boolean => {
+const beginZoneDrag = (drag: ZoneDragSource, cancel: () => void): boolean => {
   const rowElement = document.querySelector('[data-workspace-row]');
   const row = rectOf(rowElement);
   const chatColumn = rectOf(document.querySelector('[data-workspace-chat]'));
@@ -48,27 +61,48 @@ const beginZoneDrag = (drag: Omit<ActiveZoneDrag, 'targets' | 'frames'>): boolea
       right: Boolean(rtl ? cards.left : cards.right),
     }, rectOf(bottomZone));
   const targets = rtl ? { ...measured, left: measured.right, right: measured.left } : measured;
+  const sidebarRegion = drag.extension ? sidebarDropRegion(drag.extension.directory) : null;
+  if (drag.from === 'sidebar' && !sidebarRegion) return false;
+  const sidebarTarget = sidebarRegion && drag.from !== 'sidebar' ? sidebarDropTarget(sidebarRegion, targets, rtl) : null;
   const frames = computeZoneDropFrames(targets, cards);
-  useZoneDragStore.setState({ drag: { ...drag, targets, frames }, hovered: null });
+  cancelSidebarGesture = sidebarRegion ? cancel : null;
+  useZoneDragStore.setState({ drag: { ...drag, targets, frames, sidebarTarget, sidebarRegion }, hovered: null });
   return true;
 };
 
 const updateZoneDrag = (point: ZonePoint): void => {
   const { drag, hovered } = useZoneDragStore.getState();
   if (!drag) return;
-  const next = hitTestZoneDropTargets(drag.targets, point);
+  const next = drag.sidebarTarget && containsZonePoint(drag.sidebarTarget, point)
+    ? 'sidebar' : hitTestZoneDropTargets(drag.targets, point);
   if (next !== hovered) useZoneDragStore.setState({ hovered: next });
 };
 
 const cancelZoneDrag = (): void => {
+  cancelSidebarGesture = null;
   if (useZoneDragStore.getState().drag) useZoneDragStore.setState({ drag: null, hovered: null });
+};
+
+export const cancelSidebarZoneDrag = (region: HTMLElement): void => {
+  if (useZoneDragStore.getState().drag?.sidebarRegion === region) cancelSidebarGesture?.();
 };
 
 const finishZoneDrag = (directory: string | null | undefined): boolean => {
   const { drag, hovered } = useZoneDragStore.getState();
+  cancelSidebarGesture = null;
   useZoneDragStore.setState({ drag: null, hovered: null });
   if (!drag || !hovered) return false;
   const ui = useUIStore.getState();
+  if (drag.sidebarRegion && (!drag.extension || sidebarDropRegion(drag.extension.directory) !== drag.sidebarRegion)) return false;
+  if (hovered === 'sidebar' || drag.from === 'sidebar') {
+    const source = drag.extension;
+    if (!source || !drag.sidebarRegion) return false;
+    const tab = drag.from === 'sidebar'
+      ? ui.sidebarExtension?.tab
+      : ui.contextPanelByDirectory[source.directory]?.tabs.find((entry) => entry.id === source.tabId);
+    if (tab?.id !== source.tabId || tab.mode !== drag.mode) return false;
+    return ui.moveExtensionPanel({ ...source, to: hovered });
+  }
   if (hovered !== drag.from) ui.moveContextSurfaceToZone(drag.mode, hovered);
   const directoryKey = directory ? normalizeContextPanelDirectoryKey(directory) : '';
   if (directoryKey) {
@@ -114,7 +148,7 @@ const releasePointer = (element: Element, pointerId: number | null): void => {
 export const startPointerZoneDrag = (
   element: HTMLElement,
   event: PointerEvent,
-  drag: Omit<ActiveZoneDrag, 'targets' | 'frames'>,
+  drag: ZoneDragSource,
   directory: string | null | undefined,
   thresholdPx: number,
 ): (() => void) => {
@@ -154,7 +188,7 @@ export const startPointerZoneDrag = (
     const point = { x: moveEvent.clientX, y: moveEvent.clientY };
     if (!dragging) {
       if (Math.hypot(point.x - start.x, point.y - start.y) < thresholdPx) return;
-      dragging = beginZoneDrag(drag);
+      dragging = beginZoneDrag(drag, onCancel);
       if (!dragging) {
         stop();
         return;
@@ -180,6 +214,7 @@ export const startPointerZoneDrag = (
 
   const onLostPointerCapture = (captureEvent: PointerEvent) => {
     if (captureEvent.pointerId !== pointerId) return;
+    if (dragging && drag.extension && isPrimaryButtonHeld(captureEvent)) return;
     onCancel();
   };
 
@@ -208,11 +243,12 @@ export const startPointerZoneDrag = (
 };
 
 export const startZoneDragGesture = (
-  drag: Omit<ActiveZoneDrag, 'targets' | 'frames'>,
+  drag: ZoneDragSource,
   isOutside: (point: ZonePoint) => boolean,
+  initialPointerId: number | null = null,
 ): ZoneDragGesture => {
   let active = false;
-  let trackedPointerId: number | null = null;
+  let trackedPointerId = initialPointerId;
   let capturedPointerId: number | null = null;
   let ended = false;
   const captureHost = document.documentElement;
@@ -223,7 +259,7 @@ export const startZoneDragGesture = (
   };
 
   const deactivate = () => {
-    release();
+    if (initialPointerId === null) release();
     if (!active) return;
     cancelZoneDrag();
     active = false;
@@ -232,6 +268,7 @@ export const startZoneDragGesture = (
   const stop = () => {
     if (ended) return;
     ended = true;
+    if (initialPointerId !== null) useZoneDragStore.setState({ railShield: false });
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onPointerCancel);
@@ -256,8 +293,8 @@ export const startZoneDragGesture = (
     const point = { x: event.clientX, y: event.clientY };
     if (isOutside(point)) {
       if (!active) {
-        active = beginZoneDrag(drag);
-        if (active && event.pointerType !== 'touch' && capturePointer(captureHost, event.pointerId)) {
+        active = beginZoneDrag(drag, cancel);
+        if (active && capturedPointerId === null && event.pointerType !== 'touch' && capturePointer(captureHost, event.pointerId)) {
           capturedPointerId = event.pointerId;
         }
       }
@@ -295,7 +332,8 @@ export const startZoneDragGesture = (
   };
 
   const onLostPointerCapture = (event: PointerEvent) => {
-    if (event.pointerId === capturedPointerId) capturedPointerId = null;
+    if (event.pointerId !== capturedPointerId) return;
+    capturedPointerId = null;
   };
 
   window.addEventListener('pointermove', onMove);
@@ -305,6 +343,10 @@ export const startZoneDragGesture = (
   window.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('visibilitychange', onVisibilityChange);
   captureHost.addEventListener('lostpointercapture', onLostPointerCapture);
+  if (initialPointerId !== null) {
+    useZoneDragStore.setState({ railShield: true });
+    if (capturePointer(captureHost, initialPointerId)) capturedPointerId = initialPointerId;
+  }
 
   return {
     finish: (directory) => {

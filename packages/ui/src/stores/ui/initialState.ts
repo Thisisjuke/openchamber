@@ -21,6 +21,7 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'sidebarWidth'
   | 'contextPanelByDirectory'
   | 'sidebarExtension'
+  | 'sidebarExtensionSlotEnabled'
   | 'contextZoneReturnStack'
   | 'contextRailOrder'
   | 'contextRailHiddenSurfaces'
@@ -281,6 +282,7 @@ export const createInitialUIState = (): Pick<UIStore,
   sidebarWidth: LEFT_SIDEBAR_DEFAULT_WIDTH,
   contextPanelByDirectory: {},
   sidebarExtension: null,
+  sidebarExtensionSlotEnabled: false,
   contextZoneReturnStack: {},
   contextRailOrder: [],
   contextRailHiddenSurfaces: [],

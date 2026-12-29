@@ -1,4 +1,4 @@
-import type { GuestHostSurface, HostTheme } from '../contract.ts';
+import type { HostReadyContext, HostTheme } from '../contract.ts';
 
 export type ThemeRoot = {
   style: {
@@ -8,6 +8,7 @@ export type ThemeRoot = {
   dataset?: {
     ocSurface?: string;
     ocTheme?: string;
+    ocPresentation?: string;
   };
 };
 
@@ -96,12 +97,13 @@ export const applyHostTheme = (theme: HostTheme, root: ThemeRoot): void => {
 };
 
 export const applyHostReady = (
-  ctx: { theme: HostTheme; surface: GuestHostSurface },
+  ctx: Pick<HostReadyContext, 'theme' | 'surface' | 'presentation'>,
   root: ThemeRoot,
 ): void => {
   applyHostTheme(ctx.theme, root);
   if (root.dataset) {
     root.dataset.ocSurface = ctx.surface;
     root.dataset.ocTheme = ctx.theme.mode;
+    root.dataset.ocPresentation = ctx.presentation ?? 'full';
   }
 };

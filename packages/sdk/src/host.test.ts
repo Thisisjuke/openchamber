@@ -87,6 +87,17 @@ const demoItem = {
 };
 
 describe('connectHost', () => {
+  test('receives live presentation changes and accepts an older host without the field', () => {
+    const frame = createFrame();
+    const host = connectHost({ target: frame, acceptSource: () => true });
+    const observed: Array<string | undefined> = [];
+    host.onReady((context) => observed.push(context.presentation));
+    for (const presentation of ['full', 'compact', undefined] as const) {
+      frame.dispatch(new MessageEvent('message', { data: { ...ready, payload: { ...ready.payload, presentation } } }));
+    }
+    expect(observed).toEqual(['full', 'compact', undefined]);
+    host.dispose();
+  });
   test('opens a session with or without an anchor and resolves on acknowledgement', async () => {
     const frame = createFrame();
     const host = connectHost({ target: frame, acceptSource: () => true });
