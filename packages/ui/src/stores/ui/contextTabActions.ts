@@ -19,6 +19,7 @@ import {
   isTrackerBranchTab,
   normalizePendingDiffScope,
   buildContextPanelTabID,
+  createContextPanelTab,
 } from './contextTabs';
 import {
   touchContextPanelState,
@@ -96,19 +97,6 @@ export const createContextTabActions: UIStoreSlice<
 
     if (isPluginContextPanelMode(mode)) {
       clearGuestPendingItem(pluginIdFromMode(mode));
-      const current = get();
-      const currentPanel = current.contextPanelByDirectory[normalizedDirectory];
-      if (currentPanel?.tabs.some((tab) => tab.mode === mode && (tab.targetDirectory !== null || tab.targetSessionId !== null))) {
-        set({
-          contextPanelByDirectory: {
-            ...current.contextPanelByDirectory,
-            [normalizedDirectory]: {
-              ...currentPanel,
-              tabs: currentPanel.tabs.map((tab) => (tab.mode === mode ? { ...tab, targetDirectory: null, targetSessionId: null } : tab)),
-            },
-          },
-        });
-      }
     }
 
     const state = get();
@@ -119,6 +107,22 @@ export const createContextTabActions: UIStoreSlice<
     const zoneView = panelState ? getZoneView(panelState, zone) : null;
     const activeTabId = resolveZoneActiveTabId(tabs, placement, zone, zoneView?.activeTabId ?? null);
     const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+    if (isPluginContextPanelMode(mode)) {
+      if (state.sidebarExtension?.directory === normalizedDirectory && state.sidebarExtension.tab.mode === mode) {
+        state.openContextPanelTab(normalizedDirectory, { ...state.sidebarExtension.tab, targetDirectory: null, targetSessionId: null });
+      } else if (zoneView?.isOpen && activeTab?.mode === mode) {
+        if (activeTab.targetDirectory || activeTab.targetSessionId) {
+          state.openContextPanelTab(normalizedDirectory, { ...activeTab, targetDirectory: null, targetSessionId: null }, { reveal: false });
+        }
+        state.closeContextZone(normalizedDirectory, zone);
+      } else {
+        const recent = tabs.filter((tab) => tab.mode === mode).reduce<ContextPanelTab | undefined>(
+          (best, tab) => !best || tab.touchedAt >= best.touchedAt ? tab : best, undefined,
+        );
+        state.openContextPanelTab(normalizedDirectory, { ...recent, mode, targetDirectory: null, targetSessionId: null }, { recordReturn: false });
+      }
+      return;
+    }
     const clearTerminalTarget = () => {
       if (mode === 'terminal') {
         const terminalTab = tabs.find((tab) => tab.mode === 'terminal') ?? null;
@@ -214,6 +218,24 @@ export const createContextTabActions: UIStoreSlice<
     const showsFile = nextTab.mode === 'file' && Boolean(nextTab.targetPath) && reveals;
 
     set((state) => {
+      const slot = state.sidebarExtension;
+      if (slot?.directory === normalizedDirectory && slot.tab.mode === nextTab.mode) {
+        const requested = createContextPanelTab(nextTab);
+        if (requested.id === slot.tab.id) {
+          return {
+            sidebarExtension: {
+              ...slot,
+              tab: {
+                ...requested,
+                mode: slot.tab.mode,
+                targetPath: requested.targetPath ?? slot.tab.targetPath,
+                sessionTitleFallback: requested.sessionTitleFallback ?? slot.tab.sessionTitleFallback,
+              },
+            },
+            isSidebarOpen: reveals || state.isSidebarOpen,
+          };
+        }
+      }
       const placement = state.contextSurfaceZones;
       const prev = state.contextPanelByDirectory[normalizedDirectory];
       const current = touchContextPanelState(prev, placement);
@@ -582,11 +604,17 @@ export const createContextTabActions: UIStoreSlice<
     set((state) => {
       const placement = state.contextSurfaceZones;
       const prev = state.contextPanelByDirectory[normalizedDirectory];
-      const current = touchContextPanelState(prev, placement);
-      if (!current.tabs.some((tab) => normalizedTabIds.includes(tab.id))) {
-        return state;
+      const slot = state.sidebarExtension;
+      const localSlot = slot?.directory === normalizedDirectory ? slot : null;
+      const closedSlot = localSlot && normalizedTabIds.includes(localSlot.tab.id) ? localSlot : null;
+      const sidebarPatch = closedSlot ? { sidebarExtension: null } : {};
+      if (!prev?.tabs.some((tab) => normalizedTabIds.includes(tab.id))) {
+        if (!closedSlot) return state;
+        if (options?.onlyHere || shownContextModes(prev, placement).has(closedSlot.tab.mode)) return sidebarPatch;
+        return { ...sidebarPatch, ...sharedPanelClosed(state, closedSlot.tab.mode) };
       }
 
+      const current = touchContextPanelState(prev, placement);
       const next = closeContextPanelTabs(current, normalizedTabIds, placement);
       let contextZoneReturnStack = state.contextZoneReturnStack;
 
@@ -603,12 +631,16 @@ export const createContextTabActions: UIStoreSlice<
 
       const clamped = clampContextPanelRoots(byDirectory, 20);
       const closed = {
+        ...sidebarPatch,
         contextPanelByDirectory: clamped,
         contextZoneReturnStack: pruneContextZoneReturnStacks(contextZoneReturnStack, clamped),
       };
       if (options?.onlyHere) return closed;
+      const previouslyShown = shownContextModes(current, placement);
       const stillShown = shownContextModes(next, placement);
-      return [...shownContextModes(current, placement)]
+      if (closedSlot) previouslyShown.add(closedSlot.tab.mode);
+      else if (localSlot) stillShown.add(localSlot.tab.mode);
+      return [...previouslyShown]
         .filter((mode) => !stillShown.has(mode))
         .reduce((patch, mode) => ({ ...patch, ...sharedPanelClosed({ ...state, ...patch }, mode) }), closed);
     });
