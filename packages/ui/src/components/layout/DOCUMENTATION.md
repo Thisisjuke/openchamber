@@ -34,7 +34,7 @@ The `pages` surface keeps its tab strip while the header has at least 24rem for 
 
 In the desktop web layout and Electron, the context rail menu can move an open local extension panel below the session list. Its More menu returns it to any workspace zone using the existing panel placement rules. The session list keeps its own virtualized scroller. The same keyed pane moves between portal hosts.
 
-The UI store holds one temporary sidebar placement in memory. Opening the extension for the current chat reopens the same sidebar tab and clears its previous target. Closing that tab clears the placement and respects the same panel sharing rules as a native tab. Moving a second panel returns the previous tab to its native zone in the same update and keeps any active neighbor in front. Saving the layout and opening a panel window both project the sidebar tab back into the native layout with its target. A server change or removal of the extension clears the sidebar placement.
+The UI store holds one temporary sidebar placement in memory. Opening the extension for the current chat reopens the same sidebar tab and clears its previous target. Closing that tab clears the placement and respects the same panel sharing rules as a native tab. Moving a second panel returns the previous tab to its native zone in the same update and keeps any active neighbor in front. Saving the layout and opening a panel window both project the sidebar tab back into the native layout with its target. A server change or removal of a local extension clears its sidebar placement.
 
 The display menu enables the slot per server and surface. Turning it off returns the panel to its native zone. The session list and the extension share the available height. The divider takes pointer and keyboard input, and keeps its ratio until the window closes. The session list continues to manage its own scrolling and virtualization.
 
@@ -52,6 +52,8 @@ zone stays closed and can be reopened from the rail. The gesture is
 cancelled if the sidebar's directory changes before release.
 During an extension drag, the overlay accepts pointer events if Chromium
 releases pointer capture while the button is still down.
+
+A paired machine's panel can use the slot while its catalog and folder are in scope. Its page unloads while the sidebar is hidden and reloads when shown. An unavailable machine extension leaves its placement in memory because the machine catalog does not distinguish an unreadable entry from an uninstall.
 
 ## Context panel window
 

@@ -21,6 +21,7 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionStatus } from '@/sync/sync-context';
 
 import { usePanelItem } from './usePanelItem';
+import { GuestPresentationContext } from './guestPresentation';
 
 type MachinePluginPaneProps = {
   nodeId: string;
@@ -45,6 +46,7 @@ export const MachinePluginPane: React.FC<MachinePluginPaneProps> = ({ nodeId, gu
   const isolated = usePreviewFramesIsolated();
   const { guest, key, html, failed, tookKeyboard, retry, drop, closeForKeyboard } = useMachinePage(nodeId, guestId, offline, isolated, invocation?.entry ?? block?.entry);
   const theme = useHostTheme();
+  const presentation = React.useContext(GuestPresentationContext);
   const device = useHostDevice();
   const windowFolder = useEffectiveDirectory() ?? null;
   const transcriptFolder = useChatTranscriptDirectory();
@@ -77,12 +79,13 @@ export const MachinePluginPane: React.FC<MachinePluginPaneProps> = ({ nodeId, gu
       ? toGuestSessionSnapshot({ id: session.id, title: session.title, busy, model: guestSessionModelId(session.model), agent: session.agent })
       : null,
     surface: invocation?.request.type === 'action' ? 'background' : block ? 'block' : 'panel',
+    presentation: !invocation && !block ? presentation : undefined,
     block: block?.call,
     connection: EMPTY_GUEST_CONNECTION,
     settings: NO_SETTINGS,
     item,
     features: NO_FEATURES,
-  } : null), [block, busy, device, folder, here, invocation, item, locale, nodeId, session, theme]);
+  } : null), [block, busy, device, folder, here, invocation, item, locale, nodeId, session, theme, presentation]);
 
   const { iframeRef, pushState, dialog } = useMachineGuestFrame({
     nodeId, guestId, invocation, page: html, isolated, ready, postItem,
@@ -115,7 +118,7 @@ export const MachinePluginPane: React.FC<MachinePluginPaneProps> = ({ nodeId, gu
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           style={{ colorScheme: currentTheme.metadata.variant === 'dark' ? 'dark' : 'light' }}
-          className={cn('h-full w-full min-h-0 min-w-0 overflow-hidden border-0', block ? 'bg-transparent' : 'bg-[var(--surface-background)]')}
+          className={cn('h-full w-full min-h-0 min-w-0 overflow-hidden border-0', block || presentation === 'compact' ? 'bg-transparent' : 'bg-[var(--surface-background)]')}
           onLoad={onLoad}
         />
       ) : (

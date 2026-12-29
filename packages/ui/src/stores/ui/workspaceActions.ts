@@ -2,6 +2,7 @@ import { isPluginContextPanelMode, type ContextPanelMode } from '@/lib/surfaces/
 import { shownMobileWorkspaceTabs, storedMobileWorkspaceTabOrder } from '@/lib/mobileWorkspaceTabs';
 import { carrySurfaceToZone, CONTEXT_ZONES, getZoneView, railDockOf, resolveZoneActiveTab, resolveZoneActiveTabId, withRailDock, withZoneView, zoneOfMode } from '@/lib/workspace/zones';
 import { carryShownSurfaces } from '@/lib/contextWindow/layoutState';
+import { guestPanelLabel } from '@/lib/guests/machine-store';
 import { sidebarPanelGuest } from '@/lib/guests/surfaces';
 import { isVSCodeRuntime } from '@/lib/desktop';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
@@ -352,7 +353,7 @@ export const createWorkspaceActions: UIStoreSlice<
       contextPanelByDirectory: byDirectory,
       contextZoneReturnStack: pruneContextZoneReturnStacks(stack, byDirectory),
       expandedContextZone: sourceClosed && state.expandedContextZone === from ? null : state.expandedContextZone,
-      sidebarExtension: { directory: key, tab: { ...tab, mode: tab.mode }, sourceFallbackTabId, label: guest.name },
+      sidebarExtension: { directory: key, tab: { ...tab, mode: tab.mode }, sourceFallbackTabId, label: guestPanelLabel(tab.mode) ?? guest.name },
       isSidebarOpen: true,
     });
     return true;
