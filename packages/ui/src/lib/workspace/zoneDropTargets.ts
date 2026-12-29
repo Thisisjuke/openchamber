@@ -72,14 +72,14 @@ export const computeZoneDropFrames = (
   return { left: frame('left'), right: frame('right'), bottom: frame('bottom') };
 };
 
-const contains = (rect: ZoneRect, point: ZonePoint): boolean => (
+export const containsZonePoint = (rect: ZoneRect, point: ZonePoint): boolean => (
   point.x >= rect.left && point.x < rect.left + rect.width
   && point.y >= rect.top && point.y < rect.top + rect.height
 );
 
 export const hitTestZoneDropTargets = (targets: ZoneDropTargets, point: ZonePoint): keyof ZoneDropTargets | null => {
-  if (contains(targets.bottom, point)) return 'bottom';
-  if (contains(targets.left, point)) return 'left';
-  if (contains(targets.right, point)) return 'right';
+  if (containsZonePoint(targets.bottom, point)) return 'bottom';
+  if (containsZonePoint(targets.left, point)) return 'left';
+  if (containsZonePoint(targets.right, point)) return 'right';
   return null;
 };

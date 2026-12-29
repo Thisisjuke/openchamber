@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { CONTEXT_ZONES, type ContextZone } from '@/lib/workspace/zones';
+import { CONTEXT_ZONES } from '@/lib/workspace/zones';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
@@ -14,17 +14,20 @@ const TARGET_LABEL_KEYS = {
   left: 'contextPanel.zone.dropLeft',
   bottom: 'contextPanel.zone.dropBottom',
   right: 'contextPanel.zone.dropRight',
+  sidebar: 'contextPanel.zone.moveSidebar',
 } as const;
 
-const TARGET_ICONS = { left: 'layout-left', bottom: 'layout-bottom', right: 'layout-right' } as const satisfies Record<ContextZone, IconName>;
+const TARGET_ICONS = { left: 'layout-left', bottom: 'layout-bottom', right: 'layout-right', sidebar: 'menu-2' } as const satisfies Record<keyof typeof TARGET_LABEL_KEYS, IconName>;
+const DROP_DESTINATIONS = [...CONTEXT_ZONES, 'sidebar'] as const;
 
 export const ZoneDropOverlay: React.FC = () => {
   const { t } = useI18n();
   const inContextWindow = isContextWindow();
   const labelKeys = inContextWindow ? { ...TARGET_LABEL_KEYS, bottom: 'contextPanel.zone.dropCenter' as const } : TARGET_LABEL_KEYS;
-  const iconFor = (zone: ContextZone): IconName => (inContextWindow && zone === 'bottom' ? 'layout-center' : TARGET_ICONS[zone]);
+  const iconFor = (zone: keyof typeof TARGET_ICONS): IconName => (inContextWindow && zone === 'bottom' ? 'layout-center' : TARGET_ICONS[zone]);
   const drag = useZoneDragStore((state) => state.drag);
   const hovered = useZoneDragStore((state) => state.hovered);
+  const railShield = useZoneDragStore((state) => state.railShield);
   const chipRef = React.useRef<HTMLDivElement | null>(null);
   const [entered, setEntered] = React.useState(false);
   React.useEffect(() => {
@@ -46,11 +49,11 @@ export const ZoneDropOverlay: React.FC = () => {
     return () => window.removeEventListener('pointermove', onMove);
   }, [drag]);
 
-  if (!drag) return null;
+  if (!drag) return railShield ? createPortal(<div className="fixed inset-0 z-[60] cursor-grabbing" aria-hidden="true" />, document.body) : null;
   const chipIcon = drag.icon ?? CONTEXT_SURFACES.find((surface) => surface.mode === drag.mode)?.icon;
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden="true">
+    <div className="fixed inset-0 z-[60] cursor-grabbing" aria-hidden="true">
       <div
         className={cn(
           'absolute inset-0 bg-surface-overlay/40 transition-opacity duration-150 ease-out motion-reduce:transition-none',
@@ -62,13 +65,14 @@ export const ZoneDropOverlay: React.FC = () => {
         if (rect.width <= 0 || rect.height <= 0) return null;
         return <div key={`${zone}-plate`} className="absolute bg-background" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }} />;
       }) : null}
-      {CONTEXT_ZONES.map((zone) => {
-        const rect = drag.frames[zone];
-        if (rect.width <= 0 || rect.height <= 0) return null;
+      {DROP_DESTINATIONS.map((zone) => {
+        const rect = zone === 'sidebar' ? drag.sidebarTarget : drag.frames[zone];
+        if (!rect || rect.width <= 0 || rect.height <= 0) return null;
         const active = hovered === zone;
         return (
           <div
             key={zone}
+            data-zone-drop-target={zone}
             className={cn(
               'absolute flex flex-col items-center justify-center gap-2 rounded-[var(--oc-radius-panel)] border border-dashed transition-colors duration-100 motion-reduce:transition-none',
               active
@@ -78,9 +82,11 @@ export const ZoneDropOverlay: React.FC = () => {
             style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
           >
             <Icon name={iconFor(zone)} className={cn('size-6', active && 'text-primary')} />
-            <span className="max-w-full truncate px-3 typography-ui-label">
-              {t(labelKeys[zone])}
-            </span>
+            {zone !== 'sidebar' || rect.width >= 64 ? (
+              <span className={cn('max-w-full typography-ui-label', zone === 'sidebar' ? 'break-words px-1 text-center' : 'truncate px-3')}>
+                {t(labelKeys[zone])}
+              </span>
+            ) : null}
           </div>
         );
       })}

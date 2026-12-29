@@ -99,8 +99,8 @@ import { ContextRailTooltipDetails } from './ContextRailUsage';
 import { preloadContextSurface } from './contextSurfaceLoaders';
 import { ZoneMoveMenuItems } from './ZoneMoveMenuItems';
 import { useZoneHostsStore } from './zoneHosts';
+import { sidebarDragTab, startZoneDragGesture, type ZoneDragGesture } from './zoneDrag';
 import { useVisibleSidebarExtension } from './useVisibleSidebarExtension';
-import { startZoneDragGesture, type ZoneDragGesture } from './zoneDrag';
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { useSubagentsSurfaceShown } from '@/components/chat/subagents/panel';
@@ -259,7 +259,7 @@ export const ContextPanelRail: React.FC = () => {
   const directoryKey = effectiveDirectory ? normalizeContextPanelDirectoryKey(effectiveDirectory) : '';
 
   const panelState = useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined));
-  const sidebarMode = useVisibleSidebarExtension(directoryKey)?.tab.mode;
+  const sidebarMode = useVisibleSidebarExtension(directoryKey)?.tab.mode ?? null;
   const sidebarVisible = useZoneHostsStore((state) => state.sidebarVisible);
   const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
   const contextRailOrder = useUIStore((state) => state.contextRailOrder);
@@ -420,23 +420,33 @@ export const ContextPanelRail: React.FC = () => {
   const [isSurfacesDialogOpen, setIsSurfacesDialogOpen] = React.useState(false);
 
   const railRef = React.useRef<HTMLElement | null>(null);
+  const railPointerId = React.useRef<number | null>(null);
   const zoneGestureRef = React.useRef<ZoneDragGesture | null>(null);
   const handleDragStart = React.useCallback((event: DragStartEvent) => {
     const surface = surfaces.find((entry) => entry.id === event.active.id);
     const rail = railRef.current?.getBoundingClientRect();
     if (!surface || !rail) return;
     zoneGestureRef.current?.cancel();
+    zoneGestureRef.current = null;
+    if (surface.mode === sidebarMode) return;
+    const state = useUIStore.getState();
+    const from = zoneOfMode(state.contextSurfaceZones, surface.mode);
+    const panel = state.contextPanelByDirectory[directoryKey];
+    const tab = panel && shownContextModes(panel, state.contextSurfaceZones).has(surface.mode)
+      ? resolveZoneActiveTab(panel, state.contextSurfaceZones, from) : undefined;
+    const extension = inContextWindow ? undefined : sidebarDragTab(tab, directoryKey);
     zoneGestureRef.current = startZoneDragGesture({
       mode: surface.mode,
       label: surface.label ?? t(changeRequestCopy(surface.labelKey, changeRequestTerm)),
       icon: surface.icon,
       iconSrc: surface.iconSrc,
-      from: zoneOfMode(useUIStore.getState().contextSurfaceZones, surface.mode),
+      from,
+      extension,
     }, (point) => (horizontal
       ? point.y < rail.top - RAIL_DRAG_OUT_PX || point.y > rail.bottom + RAIL_DRAG_OUT_PX
       : point.x < rail.left - RAIL_DRAG_OUT_PX || point.x > rail.right + RAIL_DRAG_OUT_PX
-    ));
-  }, [changeRequestTerm, horizontal, surfaces, t]);
+    ), extension ? railPointerId.current : null);
+  }, [changeRequestTerm, directoryKey, horizontal, inContextWindow, sidebarMode, surfaces, t]);
   const handleDragCancel = React.useCallback(() => {
     zoneGestureRef.current?.cancel();
     zoneGestureRef.current = null;
@@ -512,6 +522,9 @@ export const ContextPanelRail: React.FC = () => {
   return (
     <nav
       ref={railRef}
+      onPointerDownCapture={(event) => {
+        railPointerId.current = event.isPrimary && event.pointerType === 'mouse' ? event.pointerId : null;
+      }}
       aria-label={t('contextRail.aria.rail')}
       data-rail-dock={horizontal ? 'bottom' : 'right'}
       className={cn(
@@ -542,7 +555,7 @@ export const ContextPanelRail: React.FC = () => {
             const label = surface.label ?? t(changeRequestCopy(surface.labelKey, changeRequestTerm));
             const gitChangedCount = surface.id === 'git' ? changedFilesCount : 0;
             const active = shownModes.has(surface.mode) || (sidebarVisible && surface.mode === sidebarMode);
-            const tabId = panelState && isPluginContextPanelMode(surface.mode) && shownModes.has(surface.mode)
+            const tabId = panelState && isPluginContextPanelMode(surface.mode) && surface.mode !== sidebarMode && shownModes.has(surface.mode)
               ? resolveZoneActiveTab(panelState, contextSurfaceZones, zoneOfMode(contextSurfaceZones, surface.mode))?.id
               : undefined;
             const guestBadgeCount = isPluginContextPanelMode(surface.mode) && !active

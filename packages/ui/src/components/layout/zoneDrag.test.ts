@@ -4,6 +4,7 @@ import { Window } from 'happy-dom';
 let startPointerZoneDrag: typeof import('./zoneDrag').startPointerZoneDrag;
 let startZoneDragGesture: typeof import('./zoneDrag').startZoneDragGesture;
 let useZoneDragStore: typeof import('./zoneDrag').useZoneDragStore;
+let cancelSidebarZoneDrag: typeof import('./zoneDrag').cancelSidebarZoneDrag;
 let useUIStore: typeof import('@/stores/useUIStore').useUIStore;
 
 const pointerEvent = (
@@ -82,7 +83,7 @@ describe('zone drag lifecycle', () => {
     installCapture(header, capturedOnHeader);
     installCapture(document.documentElement, capturedOnRoot);
 
-    ({ startPointerZoneDrag, startZoneDragGesture, useZoneDragStore } = await import('./zoneDrag'));
+    ({ cancelSidebarZoneDrag, startPointerZoneDrag, startZoneDragGesture, useZoneDragStore } = await import('./zoneDrag'));
     ({ useUIStore } = await import('@/stores/useUIStore'));
     useZoneDragStore.setState({ drag: null, hovered: null });
     useUIStore.setState({ contextSurfaceZones: {} });
@@ -105,6 +106,135 @@ describe('zone drag lifecycle', () => {
     window.dispatchEvent(pointerEvent('pointermove', { clientX: 500, clientY: 300, pointerId, buttons: 1 }));
     return cancel;
   };
+
+  const sidebarRegion = (visible: boolean) => {
+    useUIStore.getState().setSidebarExtensionSlotEnabled(true);
+    const region = document.createElement('section');
+    region.dataset.sidebarDropDirectory = '/demo';
+    region.toggleAttribute('data-sidebar-drop-visible', visible);
+    region.getBoundingClientRect = () => new DOMRect(0, 40, 260, 700);
+    const row = document.querySelector<HTMLElement>('[data-workspace-row]')!;
+    row.getBoundingClientRect = () => new DOMRect(visible ? 260 : 0, 40, visible ? 940 : 1200, 760);
+    const chat = document.querySelector<HTMLElement>('[data-workspace-chat]')!;
+    chat.getBoundingClientRect = () => new DOMRect(visible ? 260 : 0, 40, 700, 760);
+    document.body.append(region);
+    return region;
+  };
+
+  const extensionMode = 'plugin:layout-fixture';
+  const beginExtensionDrag = (from: 'right' | 'sidebar') => {
+    const extension = { directory: '/demo', tabId: extensionMode };
+    startPointerZoneDrag(
+      header,
+      pointerEvent('pointerdown', { clientX: 900, clientY: 60, buttons: 1 }),
+      { mode: extensionMode, label: 'Fixture', from, extension },
+      '/demo',
+      8,
+    );
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 870, clientY: 120, buttons: 1 }));
+  };
+
+  test('an extension drag has no sidebar target while the slot is disabled', () => {
+    sidebarRegion(true);
+    useUIStore.getState().setSidebarExtensionSlotEnabled(false);
+    beginExtensionDrag('right');
+    expect(useZoneDragStore.getState().drag?.sidebarTarget).toBeNull();
+  });
+
+  test('drops into a hidden sidebar without overlapping the native side target', async () => {
+    const { useGuestsStore } = await import('@/lib/guests/store');
+    const guests = useGuestsStore.getState();
+    const state = useUIStore.getState();
+    useGuestsStore.setState({
+      guests: [{ id: 'layout-fixture', name: 'Fixture', icon: 'window', entry: 'index.html', source: 'path', capabilities: { requested: [], granted: [] } }],
+    });
+    try {
+      useUIStore.setState({ isSidebarOpen: false, sidebarExtension: null, contextPanelByDirectory: {} });
+      useUIStore.getState().openContextSurface('/demo', extensionMode);
+      sidebarRegion(false);
+      beginExtensionDrag('right');
+      const { sidebarTarget, targets } = useZoneDragStore.getState().drag!;
+      expect(sidebarTarget).toBeTruthy();
+      expect(sidebarTarget!.left + sidebarTarget!.width).toBe(targets.left.left);
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 15, clientY: 140 }));
+      expect(useUIStore.getState().isSidebarOpen).toBe(true);
+      expect(useUIStore.getState().sidebarExtension?.tab.mode).toBe(extensionMode);
+      beginExtensionDrag('sidebar');
+      expect(useZoneDragStore.getState().drag?.sidebarTarget).toBeNull();
+      header.releasePointerCapture(1);
+      header.dispatchEvent(pointerEvent('lostpointercapture', { clientX: 870, clientY: 120, buttons: 1 }));
+      window.dispatchEvent(pointerEvent('pointerup', { clientX: 1050, clientY: 140 }));
+      expect(useUIStore.getState().sidebarExtension).toBeNull();
+      expect(useUIStore.getState().contextPanelByDirectory['/demo'].tabs[0]?.mode).toBe(extensionMode);
+    } finally {
+      useUIStore.setState(state, true);
+      useGuestsStore.setState(guests, true);
+    }
+  });
+
+  test('changing sidebar directory cancels the gesture and releases capture', () => {
+    const region = sidebarRegion(true);
+    beginExtensionDrag('right');
+    expect(capturedOnHeader.has(1)).toBe(true);
+    cancelSidebarZoneDrag(region);
+    expect(capturedOnHeader.has(1)).toBe(false);
+    expect(useZoneDragStore.getState().drag).toBeNull();
+  });
+
+  for (const { rowsHeight, targetTop, targetHeight } of [
+    { rowsHeight: 0, targetTop: 40, targetHeight: 700 },
+    { rowsHeight: 180, targetTop: 220, targetHeight: 520 },
+    { rowsHeight: 650, targetTop: 620, targetHeight: 120 },
+    { rowsHeight: 900, targetTop: 620, targetHeight: 120 },
+  ]) {
+    test(`the empty sidebar slot has a ${targetHeight} px target for ${rowsHeight} px of rows`, () => {
+      const region = sidebarRegion(true);
+      const rows = document.createElement('div');
+      rows.dataset.sidebarVirtualReady = 'true';
+      rows.getBoundingClientRect = () => new DOMRect(0, 40, 260, rowsHeight);
+      region.append(rows);
+
+      beginExtensionDrag('right');
+      expect(useZoneDragStore.getState().drag?.sidebarTarget).toMatchObject({ left: 0, top: targetTop, width: 260, height: targetHeight });
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 100, clientY: targetTop - 1, buttons: 1 }));
+      expect(useZoneDragStore.getState().hovered).toBeNull();
+      window.dispatchEvent(pointerEvent('pointermove', { clientX: 100, clientY: targetTop + 1, buttons: 1 }));
+      expect(useZoneDragStore.getState().hovered).toBe('sidebar');
+      cancelSidebarZoneDrag(region);
+    });
+  }
+
+  test('a built-in panel drag has no sidebar target', () => {
+    sidebarRegion(true);
+    beginHeaderDrag();
+    expect(useZoneDragStore.getState().drag?.sidebarTarget).toBeNull();
+    window.dispatchEvent(pointerEvent('pointercancel', { clientX: 100, clientY: 650 }));
+  });
+
+  test('a rail drag keeps its shield across capture loss and rail re-entry', () => {
+    sidebarRegion(true);
+    const gesture = startZoneDragGesture(
+      { mode: extensionMode, label: 'Fixture', from: 'right', extension: { directory: '/demo', tabId: extensionMode } },
+      (point) => point.x < 1100,
+      24,
+    );
+    expect(capturedOnRoot.has(24)).toBe(true);
+    expect(useZoneDragStore.getState().railShield).toBe(true);
+    expect(useZoneDragStore.getState().drag).toBeNull();
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 500, clientY: 400, pointerId: 24, buttons: 1 }));
+    expect(useZoneDragStore.getState().drag?.mode).toBe(extensionMode);
+    document.documentElement.releasePointerCapture(24);
+    document.documentElement.dispatchEvent(pointerEvent('lostpointercapture', { clientX: 500, clientY: 400, pointerId: 24, buttons: 1 }));
+    expect(useZoneDragStore.getState().railShield).toBe(true);
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 130, clientY: 400, pointerId: 24, buttons: 1 }));
+    expect(useZoneDragStore.getState().hovered).toBe('sidebar');
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 1150, clientY: 400, pointerId: 24, buttons: 1 }));
+    expect(useZoneDragStore.getState().drag).toBeNull();
+    expect(useZoneDragStore.getState().railShield).toBe(true);
+    gesture.cancel();
+    expect(capturedOnRoot.has(24)).toBe(false);
+    expect(useZoneDragStore.getState().railShield).toBe(false);
+  });
 
   test('Escape cancels an active header drag, releases pointer capture, and leaves placement unchanged', () => {
     beginHeaderDrag(7);

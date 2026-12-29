@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { SidebarExtensionSlot } from './SidebarExtensionSlot';
+import { cancelSidebarZoneDrag } from './zoneDrag';
 import { useVisibleSidebarExtension } from './useVisibleSidebarExtension';
 
 const DIVIDER_HEIGHT = 7;
@@ -20,10 +21,18 @@ export const SidebarExtensionSplit: React.FC<React.PropsWithChildren<{
   const { t } = useI18n();
   const enabled = useUIStore((state) => state.sidebarExtensionSlotEnabled);
   const detached = useContextWindowStore((state) => state.detached);
-  const slotAvailable = enabled && !detached;
+  const dropEnabled = enabled && !detached;
   const directory = normalizeContextPanelDirectoryKey(useEffectiveDirectory() ?? '');
   const slot = useVisibleSidebarExtension(directory);
   const [measureSplit, splitSize] = useElementSize<HTMLDivElement>();
+  const bindSplit = React.useCallback((node: HTMLDivElement | null) => {
+    if (!node || !directory) return;
+    const cleanup = measureSplit(node);
+    return () => {
+      cleanup?.();
+      cancelSidebarZoneDrag(node);
+    };
+  }, [directory, measureSplit]);
   const [measureContent, contentSize] = useElementSize<HTMLDivElement>();
   const nativeRef = React.useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = React.useState<number | null>(null);
@@ -49,7 +58,9 @@ export const SidebarExtensionSplit: React.FC<React.PropsWithChildren<{
 
   return (
     <div
-      ref={slotAvailable ? measureSplit : undefined}
+      ref={dropEnabled ? bindSplit : undefined}
+      data-sidebar-drop-directory={dropEnabled ? directory || undefined : undefined}
+      data-sidebar-drop-visible={dropEnabled && sidebarVisible ? '' : undefined}
       className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <div
@@ -59,7 +70,7 @@ export const SidebarExtensionSplit: React.FC<React.PropsWithChildren<{
         className={cn('flex min-h-0 flex-col overflow-hidden', slot ? 'shrink-0' : 'flex-1')}
         style={slot ? { height: nativeHeight } : undefined}
       >
-        <SidebarContentMeasureContext.Provider value={slotAvailable ? measureContent : null}>
+        <SidebarContentMeasureContext.Provider value={dropEnabled ? measureContent : null}>
           {children}
         </SidebarContentMeasureContext.Provider>
       </div>
@@ -103,7 +114,7 @@ export const SidebarExtensionSplit: React.FC<React.PropsWithChildren<{
           }}
         />
       ) : null}
-      <SidebarExtensionSlot slot={slot} sidebarVisible={slotAvailable && sidebarVisible} resizing={isResizing} />
+      <SidebarExtensionSlot slot={slot} sidebarVisible={dropEnabled && sidebarVisible} resizing={isResizing} />
     </div>
   );
 };
