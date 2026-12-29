@@ -38,6 +38,14 @@ where the conversation lives (its project's icon, a folder for a directory
 outside every project, a chat bubble for a chat), ends with how long ago it
 changed, and shows the matching excerpt under the title.
 
+In the main web and Electron windows, a horizontal separator divides the
+virtualized session list and the extension panel. The list takes its content
+height up to half of the space between the native header and footer. The
+extension takes the rest. Each area scrolls independently. Drag the separator
+or use the arrow keys to resize. Press Enter or double-click it to restore
+automatic sizing. With no visible extension, the native list takes all the
+space. The layout module owns the panel placement and move menu.
+
 In VS Code session-tabs mode, the sidebar opens rows and new drafts through the
 extension host. It skips automatic project chat selection, so switching or
 expanding a project does not open a tab by itself.

@@ -25,7 +25,7 @@ const shown = (directory: string, zone: ContextZone) => {
 beforeEach(() => {
   useGuestsStore.setState({ status: 'ready', guests: [fixture('sidebar-one'), fixture('sidebar-two')] });
   useUIStore.setState({
-    contextPanelByDirectory: {}, contextSurfaceZones: {}, sidebarExtension: null, isSidebarOpen: false,
+    contextPanelByDirectory: {}, contextSurfaceZones: {}, sidebarExtension: null, sidebarExtensionSlotEnabled: true, isSidebarOpen: false,
     contextZoneReturnStack: {}, sharedContextPanels: null,
   });
 });
@@ -66,6 +66,24 @@ describe('moving an extension panel to the sidebar', () => {
     } finally {
       unsubscribe();
     }
+  });
+
+  test('disabling restores the occupant and rejects further moves until re-enabled', () => {
+    state().setSidebarExtensionSlotEnabled(false);
+    state().moveContextSurfaceToZone(one, 'left');
+    state().openContextPanelTab('/repo', { mode: one, targetDirectory: '/worktree', targetSessionId: 'session' });
+    expect(move('/repo', one, 'sidebar')).toBe(false);
+
+    state().setSidebarExtensionSlotEnabled(true);
+    expect(move('/repo', one, 'sidebar')).toBe(true);
+    state().setSidebarExtensionSlotEnabled(false);
+    expect(state().sidebarExtension).toBeNull();
+    expect(shown('/repo', 'left')).toMatchObject({ id: one, targetDirectory: '/worktree', targetSessionId: 'session' });
+    expect(move('/repo', one, 'sidebar')).toBe(false);
+
+    state().setSidebarExtensionSlotEnabled(true);
+    expect(state().sidebarExtension).toBeNull();
+    expect(move('/repo', one, 'sidebar')).toBe(true);
   });
 
   test('moves an inactive extension tab without moving the active neighbor', () => {

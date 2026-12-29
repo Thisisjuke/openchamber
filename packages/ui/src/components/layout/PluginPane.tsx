@@ -41,7 +41,7 @@ import { createGuestFrameSubscriptions } from '@/lib/guests/frame-subscriptions'
 import { guestFileOperation } from '@/lib/guests/files';
 import { guestWorkspaceEffects } from '@/lib/guests/workspace-effects';
 import { useHostDevice } from '@/lib/guests/useHostDevice';
-import { useHostTheme } from '@/lib/guests/useHostTheme';
+import { useGuestPaneAppearance } from './guestPresentation';
 import { guestGenerate } from '@/lib/guests/generate'; import { guestNotifyEffect } from '@/lib/guests/notify';
 import { guestGenerateResults, lateGenerateResult, type GenerateOwner } from '@/lib/guests/generate-results';
 import { useConfigStore } from '@/stores/useConfigStore';
@@ -191,7 +191,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
   React.useEffect(() => {
     if (surface === 'panel' && !headless) clearBadge(guestId);
   }, [clearBadge, guestId, headless, surface]);
-  const theme = useHostTheme();
+  const { theme, hostedSurface, presentation } = useGuestPaneAppearance(surface, headless, Boolean(guest?.backgroundEntry));
   const device = useHostDevice();
   const isPopover = Boolean(popoverHost || popover);
   const { hasStatusSummary, statusScope, statusScopeRef, onStatusSummaryRef } = useGuestStatusSummary(onStatusSummary, directory, currentSessionId);
@@ -201,7 +201,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
     locale,
     directory: directory || null,
     session: baseSessionSnapshot,
-    surface: headless && guest?.backgroundEntry ? 'background' : surface,
+    surface: hostedSurface, presentation,
     connection,
     settings,
     item,
@@ -210,7 +210,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
     features: buildGuestReadyFeatures({ surface, headless, isPopover, hasStorageId: Boolean(guest?.storageId), hasStatusControls: Boolean(onStatusControls), hasStatusSummary }),
     ...(hasStatusSummary ? { statusScope } : {}),
     device,
-  }), [block, connection, device, theme, directory, guest?.backgroundEntry, guest?.storageId, hasStatusSummary, headless, isPopover, item, locale, settings, onStatusControls, popover, popoverHost, baseSessionSnapshot, statusScope, surface]);
+  }), [block, connection, device, theme, directory, guest?.storageId, hasStatusSummary, headless, hostedSurface, isPopover, item, locale, settings, onStatusControls, popover, popoverHost, baseSessionSnapshot, statusScope, surface, presentation]);
   const hostState = React.useMemo<HostReadyContext>(() => ({ ...ready, session: sessionSnapshot }), [ready, sessionSnapshot]);
 
   const fileEditorEntry = surface === 'file' && fileEditor
@@ -1100,7 +1100,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
       style={{ colorScheme: currentTheme.metadata.variant === 'dark' ? 'dark' : 'light' }}
       className={cn(
         'h-full w-full min-h-0 min-w-0 border-0 overflow-hidden',
-        surface === 'dialog' || surface === 'status' || surface === 'popover' || surface === 'block' ? 'bg-transparent' : 'bg-[var(--surface-background)]',
+        presentation === 'compact' || surface === 'dialog' || surface === 'status' || surface === 'popover' || surface === 'block' ? 'bg-transparent' : 'bg-[var(--surface-background)]',
       )}
       onLoad={() => {
         if (!popoverHost && !popover) closeActivePopover('owner');

@@ -143,6 +143,30 @@ describe('SidebarHeader', () => {
     expect(items.some((item) => item?.startsWith('Customize sections'))).toBe(false);
   });
 
+  test('Customize sections lets users arrange Projects without a visibility switch', async () => {
+    await import('../sections/SidebarSectionsManager');
+    await render(<SidebarHeader {...baseProps} />);
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Customize sections"]')?.click());
+    expect(document.querySelector('[role="switch"][aria-label="Show Pages"]')).not.toBeNull();
+    expect(document.querySelector('[role="switch"][aria-label="Show Projects"]')).toBeNull();
+  });
+
+  test('the display menu lets users enable the sidebar extension slot', async () => {
+    const initial = useUIStore.getState().sidebarExtensionSlotEnabled;
+    try {
+      expect(useUIStore.getInitialState().sidebarExtensionSlotEnabled).toBe(false);
+      useUIStore.getState().setSidebarExtensionSlotEnabled(false);
+      await render(<SidebarHeader {...baseProps} showExtensionSlotToggle />);
+      await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Display mode"]')?.click());
+      const toggle = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Enable sidebar extension slot');
+      expect(toggle).toBeDefined();
+      await act(async () => toggle?.click());
+      expect(useUIStore.getState().sidebarExtensionSlotEnabled).toBe(true);
+    } finally {
+      await act(async () => useUIStore.getState().setSidebarExtensionSlotEnabled(initial));
+    }
+  });
+
   test('worktree sessions are grouped until the display menu ungroups them, and worktree naming stays a separate choice', async () => {
     const initial = useSessionDisplayStore.getState();
     const entry = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === label);

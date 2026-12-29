@@ -64,6 +64,7 @@ import { ZonePane } from './ZonePane';
 import { isZoneExposed } from './zoneInteractiveContext';
 import { guestPaneVisibility } from './guestPaneVisibility';
 import { useVisibleSidebarExtension } from './useVisibleSidebarExtension';
+import { GuestPresentationContext } from './guestPresentation';
 import { PauseClock } from '@/components/ui/pause-clock';
 
 import { DiffView, FilesView, GitView, GuestPanelContent, WalkthroughView } from './contextSurfaceLoaders';
@@ -693,16 +694,18 @@ export const ContextSurfacePanes: React.FC = () => {
             inert={paneVisibility.inert}
           >
             <React.Suspense fallback={null}>
-              <GuestPanelContent
-                mode={tab.mode}
-                sharedSurface={sharedSurface}
-                docking={docking ?? null}
-                surfaceMounted={surfaceMounted}
-                machinePageShown={shown && !hidden}
-                panelOpen={inSidebar ? sidebarVisible : Boolean(panelState && getZoneView(panelState, pluginZone.zone).isOpen) || isZoneDisplaced(directoryKey, pluginZone.zone)}
-                pinnedDirectory={tab.targetDirectory ?? undefined}
-                pinnedSessionId={tab.targetSessionId ?? undefined}
-              />
+              <GuestPresentationContext.Provider value={inSidebar ? 'compact' : 'full'}>
+                <GuestPanelContent
+                  mode={tab.mode}
+                  sharedSurface={sharedSurface}
+                  docking={docking ?? null}
+                  surfaceMounted={surfaceMounted}
+                  machinePageShown={shown && !hidden}
+                  panelOpen={inSidebar ? sidebarVisible : Boolean(panelState && getZoneView(panelState, pluginZone.zone).isOpen) || isZoneDisplaced(directoryKey, pluginZone.zone)}
+                  pinnedDirectory={tab.targetDirectory ?? undefined}
+                  pinnedSessionId={tab.targetSessionId ?? undefined}
+                />
+              </GuestPresentationContext.Provider>
             </React.Suspense>
           </ZonePane>
         );

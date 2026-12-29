@@ -98,6 +98,7 @@ export const createWorkspaceActions: UIStoreSlice<
   | 'setContextZoneSize'
   | 'setContextZoneExpandedChatSize'
   | 'moveContextSurfaceToZone'
+  | 'setSidebarExtensionSlotEnabled'
   | 'moveExtensionPanel'
   | 'setContextRailDock'
   | 'setPanelsRememberedPerFolder'
@@ -290,6 +291,17 @@ export const createWorkspaceActions: UIStoreSlice<
     set((state) => moveContextSurfacePatch(state, mode, zone));
   },
 
+  setSidebarExtensionSlotEnabled: (enabled) => {
+    set((state) => {
+      if (state.sidebarExtensionSlotEnabled === enabled) return state;
+      return {
+        sidebarExtensionSlotEnabled: enabled,
+        sidebarExtension: null,
+        contextPanelByDirectory: projectSidebarExtension(state, { reveal: true }),
+      };
+    });
+  },
+
   moveExtensionPanel: ({ directory, tabId, to }) => {
     const { detached, detaching } = useContextWindowStore.getState();
     if (detached || detaching || isContextWindow() || isVSCodeRuntime() || get().isMobile || isMobileSurfaceRuntime()) return false;
@@ -297,6 +309,7 @@ export const createWorkspaceActions: UIStoreSlice<
     if (!key) return false;
     const state = get();
     const previous = state.sidebarExtension;
+    if (to === 'sidebar' && !state.sidebarExtensionSlotEnabled) return false;
     if (to !== 'sidebar') {
       if (previous?.directory !== key || previous.tab.id !== tabId) return false;
       const moved = { ...state, ...moveContextSurfacePatch(state, previous.tab.mode, to) };

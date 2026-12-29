@@ -32,8 +32,8 @@ import { useProjectRepoStatus } from './sidebar/projects/useProjectRepoStatus';
 import { ProjectEditDialog } from '@/components/layout/ProjectEditDialog';
 import { UpdateDialog } from '@/components/ui/UpdateDialog';
 import { SidebarHeader } from './sidebar/shell/SidebarHeader';
-import { SidebarExtensionSlot } from '@/components/layout/SidebarExtensionSlot';
 import { SidebarFooter } from './sidebar/shell/SidebarFooter';
+import { SidebarExtensionSplit } from '@/components/layout/SidebarExtensionSplit';
 import { SidebarSearchEmptyState } from './sidebar/shell/SidebarSearchEmptyState';
 import { SessionProjectCollection } from './sidebar/list/SessionProjectCollection';
 import type { SessionProjectListProps } from './sidebar/projects/SessionProjectScroller';
@@ -717,6 +717,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         hideDirectoryControls={hideDirectoryControls}
         showProjectDisplayControls={!isVSCode}
         showSectionControls={!isVSCode}
+        showExtensionSlotToggle={supportsExtensionSlot && !isVSCode}
         showPagesSection={!mobileVariant && !isVSCode}
         headerActionIconClass={headerActionIconClass}
         headerActionButtonClass={headerActionButtonClass}
@@ -733,8 +734,9 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         expandAll={projectView.actions.expandAll}
       />
 
-      {collection}
-      {supportsExtensionSlot && !isVSCode ? <SidebarExtensionSlot sidebarVisible={isVisible} /> : null}
+      {supportsExtensionSlot && !isVSCode ? (
+        <SidebarExtensionSplit sidebarVisible={isVisible}>{collection}</SidebarExtensionSplit>
+      ) : collection}
 
       <SidebarFooter
         onOpenSettings={handleOpenSettings}

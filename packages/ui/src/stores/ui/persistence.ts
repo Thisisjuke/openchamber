@@ -320,6 +320,12 @@ const uiStorePersistOptions = {
 
     return state;
   },
+  merge: (persistedState, currentState) => ({
+    ...currentState,
+    ...(persistedState && typeof persistedState === 'object' ? persistedState : {}),
+    sidebarExtension: currentState.sidebarExtension,
+    sidebarExtensionSlotEnabled: currentState.sidebarExtensionSlotEnabled,
+  }),
   partialize: (state) => ({
     theme: state.theme,
     isSidebarOpen: state.isSidebarOpen || state.sidebarFoldedForExpandedZone,

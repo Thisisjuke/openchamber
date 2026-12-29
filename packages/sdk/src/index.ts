@@ -506,7 +506,7 @@ export type {
   GuestBlockCall,
   GuestDiffItem,
   GuestFileItem,
-  GuestHostSurface,
+  GuestHostSurface, GuestPresentationMode,
   GuestSelectionItem,
   HostConnectionMessage,
   HostDevice,

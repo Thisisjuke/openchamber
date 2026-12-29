@@ -239,6 +239,7 @@ const readyPayloadSchema = z.object({
   directory: z.string().nullable(),
   session: sessionSnapshotSchema,
   surface: z.enum(['panel', 'dialog', 'page', 'background', 'status', 'file', 'popover', 'block']),
+  presentation: z.enum(['compact', 'full']).optional().catch(undefined),
   connection: guestConnectionSchema,
   settings: guestSettingsSchema,
   item: guestItemSchema.nullable(),

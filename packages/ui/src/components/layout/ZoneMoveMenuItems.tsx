@@ -1,7 +1,7 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';
-import { ContextMenuItem } from '@/components/ui/context-menu';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useI18n } from '@/lib/i18n';
 import { isContextWindow } from '@/lib/contextWindow/role';
@@ -10,6 +10,7 @@ import { isPluginContextPanelMode, type ContextPanelMode } from '@/lib/surfaces/
 import { zoneOfMode, type ContextZone } from '@/lib/workspace/zones';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { sidebarPanelGuest } from '@/lib/guests/surfaces';
+import type { ContextPanelTab } from '@/stores/ui/types';
 import { useZoneHostsStore } from './zoneHosts';
 
 const ZONE_MOVES = [
@@ -37,6 +38,7 @@ export const ZoneMoveMenuItems: React.FC<{
   const nativeTab = useUIStore((state) => (
     directoryKey && tabId ? state.contextPanelByDirectory[directoryKey]?.tabs.find((tab) => tab.id === tabId) : undefined
   ));
+  const sidebarEnabled = useUIStore((state) => state.sidebarExtensionSlotEnabled);
   const hasSidebarHost = useZoneHostsStore((state) => state.sidebarBody !== null);
   const detaching = useContextWindowStore((state) => state.detaching);
   const detached = useContextWindowStore((state) => state.detached);
@@ -56,12 +58,35 @@ export const ZoneMoveMenuItems: React.FC<{
           {t(move.labelKey)}
         </Item>
       ))}
-      {nativeTab && !slottedTab && hasSidebarHost && !detached && !inContextWindow && nativeTab.mode === mode && isPluginContextPanelMode(mode) && sidebarPanelGuest(mode, nativeTab.targetDirectory) ? (
+      {nativeTab && !slottedTab && sidebarEnabled && hasSidebarHost && !detached && !inContextWindow && nativeTab.mode === mode && isPluginContextPanelMode(mode) && sidebarPanelGuest(mode, nativeTab.targetDirectory) ? (
         <Item disabled={detaching} onClick={() => moveExtensionPanel({ directory: directoryKey, tabId: nativeTab.id, to: 'sidebar' })}>
           <Icon name="layout-left" className="me-2 size-4" />
           {t('contextPanel.zone.moveSidebar')}
         </Item>
       ) : null}
     </>
+  );
+};
+
+export const ContextPanelTitle: React.FC<{
+  tab: ContextPanelTab | null | undefined;
+  directory: string;
+  icon: React.ReactNode;
+  label: string | null;
+}> = ({ tab, directory, icon, label }) => {
+  const title = (
+    <div className="flex min-w-0 flex-1 items-center gap-1.5 px-3 group-has-[[data-context-panel-toolbar]]/panel-header:hidden">
+      {icon}
+      <span className="truncate typography-ui-label text-foreground">{label}</span>
+    </div>
+  );
+  if (!tab || !isPluginContextPanelMode(tab.mode)) return title;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={title} tabIndex={0} />
+      <ContextMenuContent>
+        <ZoneMoveMenuItems mode={tab.mode} directory={directory} tabId={tab.id} />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 };

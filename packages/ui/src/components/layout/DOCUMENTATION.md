@@ -36,6 +36,10 @@ In the desktop web layout and Electron, the context rail menu can move an open l
 
 The UI store holds one temporary sidebar placement in memory. Opening the extension for the current chat reopens the same sidebar tab and clears its previous target. Closing that tab clears the placement and respects the same panel sharing rules as a native tab. Moving a second panel returns the previous tab to its native zone in the same update and keeps any active neighbor in front. Saving the layout and opening a panel window both project the sidebar tab back into the native layout with its target. A server change or removal of the extension clears the sidebar placement.
 
+The display menu enables the slot per server and surface. Turning it off returns the panel to its native zone. The session list and the extension share the available height. The divider takes pointer and keyboard input, and keeps its ratio until the window closes. The session list continues to manage its own scrolling and virtualization.
+
+The guest ready context sends `compact` in the sidebar and `full` in native panels and pages. The presentation changes without making the mode part of the frame key. A move involving the sidebar refreshes the iframe viewport by one pixel if the browser keeps the same document. The fallback can reload the guest document.
+
 ## Context panel window
 
 `data-theme-part="context-panel"` belongs to the rounded zone card. The

@@ -4,6 +4,7 @@ import { useScrollToMachineCheckout } from '@/hooks/useMachineCheckoutNavigation
 import { defaultRangeExtractor, measureElement, useVirtualizer, type VirtualItem, type Virtualizer } from '@tanstack/react-virtual';
 import type { SessionSidebarRow, SessionSidebarRowModel } from './sessionSidebarRowModel';
 import { SessionTreeGuides } from './sessions/SessionTreeGuides';
+import { SidebarContentMeasureContext } from './sidebarContentMeasure';
 import { UnderMachineContext } from './works/underMachine';
 import { SESSION_TREE_BASE_PADDING_PX } from './sessions/sessionTreeGeometry';
 import { findSessionSidebarDisclosure } from './sessionSidebarDisclosure';
@@ -141,6 +142,15 @@ export function SessionSidebarRows({
   useScrollToMachineCheckout(model, scrollElement, virtualizer);
 
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const measureContent = React.useContext(SidebarContentMeasureContext);
+  const bindContent = React.useCallback((element: HTMLDivElement | null) => {
+    containerRef.current = element;
+    const cleanup = measureContent?.(element);
+    return () => {
+      containerRef.current = null;
+      if (cleanup) cleanup();
+    };
+  }, [measureContent]);
   const lastLayoutRef = React.useRef<{
     model: SessionSidebarRowModel;
     measurements: readonly VirtualItem[];
@@ -270,7 +280,7 @@ export function SessionSidebarRows({
     const indexes = getInitialSessionSidebarRowIndexes(rows.length);
     const renderedHeight = indexes.reduce((total, index) => total + (rows[index]?.estimateSize ?? 0), 0);
     const estimatedTotal = rows.reduce((total, row) => total + row.estimateSize, 0);
-    return <div data-sidebar-virtual-pending="true">
+    return <div ref={measureContent} data-sidebar-virtual-pending="true">
       {indexes.map((index) => {
         const row = rows[index];
         return row ? <div key={row.key} className={sectionWrapperClass(row, rows[index + 1], projectDivider)}>{renderRowWithGuides(row, index)}</div> : null;
@@ -280,7 +290,7 @@ export function SessionSidebarRows({
   }
 
   const ghostsEnd = motion?.ghosts.reduce((end, ghost) => Math.max(end, ghost.end), 0) ?? 0;
-  return <div ref={containerRef} data-sidebar-virtual-ready="true" style={{ height: Math.max(totalSize, ghostsEnd), position: 'relative' }}>
+  return <div ref={bindContent} data-sidebar-virtual-ready="true" style={{ height: Math.max(totalSize, ghostsEnd), position: 'relative' }}>
     {motion?.ghosts.map((ghost) => <div
       key={ghost.row.key}
       aria-hidden="true"

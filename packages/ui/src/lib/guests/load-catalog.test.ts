@@ -60,6 +60,7 @@ describe('catalog request diagnostics', () => {
     const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ guests: [guest] }));
     try {
       await loadGuestCatalog();
+      useUIStore.getState().setSidebarExtensionSlotEnabled(true);
       useUIStore.getState().openContextPanelTab('/sidebar-test', { mode });
       expect(useUIStore.getState().moveExtensionPanel({ directory: '/sidebar-test', tabId: mode, to: 'sidebar' })).toBe(true);
       fetch.mockResolvedValue(new Response('', { status: 500 }));

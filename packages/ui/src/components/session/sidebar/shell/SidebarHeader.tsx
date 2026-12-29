@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { Icon } from "@/components/icon/Icon";
 import type { IconName } from "@/components/icon/icons";
 import { resolveSidebarGrouping, useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { useSessionMultiSelectStore } from '@/stores/useSessionMultiSelectStore';
 import { useI18n, type I18nKey } from '@/lib/i18n';
 import { updateDesktopSettings } from '@/lib/persistence';
@@ -38,6 +39,7 @@ type Props = {
   showProjectDisplayControls: boolean;
   showSectionControls: boolean;
   showPagesSection: boolean;
+  showExtensionSlotToggle?: boolean;
   headerActionIconClass: string;
   headerActionButtonClass: string;
   listControlsSlot?: HTMLElement | null;
@@ -78,6 +80,7 @@ export function SidebarHeader(props: Props): React.ReactNode {
     showProjectDisplayControls,
     showSectionControls,
     showPagesSection,
+    showExtensionSlotToggle = false,
     headerActionIconClass,
     headerActionButtonClass,
     listControlsSlot = null,
@@ -193,6 +196,7 @@ export function SidebarHeader(props: Props): React.ReactNode {
       void updateDesktopSettings({ sidebarSplitByComputer: !splitByComputer });
     }) : null}
   </>);
+  const extensionSlotEnabled = useUIStore((state) => state.sidebarExtensionSlotEnabled);
   if (showSectionControls) {
     displayMenuSections.push(<>
       {toggleItem({ labelKey: 'sessions.sidebar.header.displayMode.detailedZoneRows', icon: 'list-check-2' }, detailedZoneRows, () => {
@@ -203,6 +207,11 @@ export function SidebarHeader(props: Props): React.ReactNode {
         setShowSubagentSessions(!showSubagentSessions);
         void updateDesktopSettings({ sidebarShowSubagentSessions: !showSubagentSessions });
       })}
+      {showExtensionSlotToggle ? toggleItem({ labelKey: 'sessions.sidebar.header.displayMode.enableNavbarSlot', icon: 'apps-2-add' }, extensionSlotEnabled, () => {
+        const enabled = !useUIStore.getState().sidebarExtensionSlotEnabled;
+        useUIStore.getState().setSidebarExtensionSlotEnabled(enabled);
+        void updateDesktopSettings({ sidebarExtensionSlotEnabled: enabled });
+      }) : null}
       {hasMachines ? toggleItem({ labelKey: 'sessions.sidebar.header.displayMode.showOtherMachines', icon: 'machine' }, showOtherMachines, toggleSidebarMachines) : null}
       {toggleItem({ labelKey: 'sessions.sidebar.header.displayMode.groupWorktreeSessions', icon: 'worktree' }, groupWorktreeSessions, () => {
         setGroupWorktreeSessions(!groupWorktreeSessions);

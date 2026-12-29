@@ -640,6 +640,14 @@
         "desktop"
       ]
     },
+    "sidebarExtensionSlotEnabled": {
+      "scope": "profile",
+      "perSurface": true,
+      "surfaces": [
+        "web",
+        "desktop"
+      ]
+    },
     "sidebarEdgePeekEnabled": {
       "scope": "profile",
       "surfaces": [
